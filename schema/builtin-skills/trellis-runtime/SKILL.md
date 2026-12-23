@@ -1,6 +1,6 @@
 ---
 name: trellis-runtime
-description: Help an operator onboard and migrate an Agent into Trellis, then safely consume Trellis-managed Skills, Memory, instructions, MCP health, and Agent state.
+description: Onboard Agents, audit ownership before managing global or project Skills and MCP connections in Trellis, and use Trellis-managed memory, instructions, and Runtime tools.
 ---
 
 # Trellis Runtime
@@ -12,6 +12,48 @@ This Skill has two related jobs:
 
 Do not claim that takeover succeeded because a command was started. The final
 `onboard` verdict, a clean sync re-plan, and `trellis doctor` are the evidence.
+
+## Check ownership before managing Skills and MCP
+
+Start with the active Agent profile, host, and project worktree. Inventory the
+effective entries by name, source, scope, and maintainer. A native path or a
+matching name is insufficient evidence of ownership. Use the following evidence
+before selecting items for import, sync, removal, or rollback.
+
+- **Agent, plugin, or host ownership.** Leave bundled tools and Skills,
+  installed plugin components, and host-injected capabilities with their
+  original manager. Check the client's system and plugin inventories and the
+  host's available read-only inventory. For example, Codex system Skills live
+  in `$CODEX_HOME/skills/.system` (normally `~/.codex/skills/.system`), and
+  `claude plugin list --json` can show
+  `@builtin` entries even when `enabledPlugins` is empty. A plugin MCP keeps
+  its owner even when the client also lists it among ordinary MCPs. Keep
+  native hooks, permissions, login state, and session data with the client
+  or host.
+- **Trellis ownership.** Verify generated Skill links or copies against their
+  canonical source and delivery record. For a generated MCP entry, verify
+  the current value against the ownership ledger for the target profile.
+  A canonical MCP definition can coexist with a user-owned direct entry.
+- **User or project ownership.** Import a portable Skill or MCP definition,
+  including an independently installed third-party Skill, only when selected
+  by the user. Preserve the source and any upstream installation record.
+  Use global scope for reusable capabilities and project scope for project
+  endpoints, environments, and workflows. Shared memory imports require
+  selection of the relevant records and an explicit target scope.
+
+Treat a potential overwrite across owners, duplicate effective entry, or
+unknown owner as a conflict. Show the competing entries in the dry-run,
+preserve them, and skip the write until ownership is resolved.
+`known_host_injected` is a protection signal. An empty list and a clean sync
+plan leave host injection unverified.
+
+For MCP, record the configuration owner, delivery route, and credential
+owner separately. A Trellis-rendered Figma or Sentry entry can still use
+Agent-native OAuth. Prefer Trellis OAuth for explicitly managed new or adopted
+connections where supported, and use a verified native route when the Agent
+cannot use the Trellis route. Preserve the existing route and credential owner
+until an authorized cutover. Report authentication, handshake, tools listed,
+and actual calls as separate checks.
 
 ## Before takeover: onboard and migrate
 
@@ -35,9 +77,11 @@ Use this sequence when the user asks to take over an Agent:
    external Hub already exists. Use `--memory-migrate on` to import supported
    native Markdown memory and `--memory on` to enable the shared Memory MCP
    backend; these are independent choices.
-5. If an MCP server needs OAuth, guide the user to
-   `trellis mcp auth <server>`; do not open a browser, invent a token, or
-   print credential values from a config.
+5. If an MCP server needs OAuth, guide the user through the recorded owner's
+   authorization flow. For a Trellis-owned grant, use
+   `trellis mcp auth <server>`. For a native grant, use the Agent's MCP login
+   flow. The user performs browser authorization, and credentials stay in
+   their owner's store.
 6. Confirm `trellis sync --dry-run`, `trellis mcp sync --dry-run`,
    `trellis secrets audit`, and `trellis doctor`. A non-zero verdict is not a
    successful takeover; explain its remediation and do not bypass conflicts.
