@@ -6,7 +6,7 @@
  * native Skill switches through a ledger-backed, reversible config change.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AdapterPlanItem, AdapterProbeResult, AdapterVerifyResult, TrellisAdapter } from "../core/adapter.js";
@@ -183,6 +183,7 @@ export class ZcodeAdapter implements TrellisAdapter {
     let merged = applyZcodeMcp(readConfig(configPath), configItems);
     const control = configItems.find((item) => item.kind === "zcode-skill-control")?.zcodeSkillControls;
     if (control) merged = applySkillControls(merged, control);
+    mkdirSync(dirname(configPath), { recursive: true });
     backup.writeFile(configPath, `${JSON.stringify(merged, null, 2)}\n`);
 
     let ownership = loadMcpOwnership(this.homeDir);
